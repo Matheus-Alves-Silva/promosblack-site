@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PromosBlack — Painel de Ofertas</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="topbar">
+    <div class="brand-mark">
+      <div class="dot"></div>
+      <span>Promos<b>Black</b></span>
+    </div>
+    <div class="user-chip">
+      <span>{{ usuario }}</span>
+      <a href="{{ url_for('logout') }}">Sair</a>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="page-head">
+      <div>
+        <span class="eyebrow">Painel de ofertas</span>
+        <h1>Ofertas aprovadas</h1>
+        <div class="sub">Desconto mínimo exigido: {{ desconto_minimo }}% · {{ ofertas|length }} oferta(s) encontrada(s)</div>
+      </div>
+      {% if credenciais_ok %}
+        <div class="status-pill ok">● CONECTADO À API DA AMAZON</div>
+      {% else %}
+        <div class="status-pill demo">● MODO DEMONSTRAÇÃO — configure AMAZON_KEY / AMAZON_SECRET</div>
+      {% endif %}
+    </div>
+
+    <div class="panel">
+      <h3>ASINs monitorados</h3>
+      <form method="POST" action="{{ url_for('atualizar_asins') }}">
+        <textarea name="asins" placeholder="Um ASIN por linha">{{ asins|join('\n') }}</textarea>
+        <button type="submit" class="btn" style="width:auto;">Atualizar lista e buscar</button>
+      </form>
+    </div>
+
+    {% if ofertas %}
+    <div class="grid">
+      {% for oferta in ofertas %}
+      <div class="deal-card">
+        <div class="ribbon">-{{ oferta.desconto_pct }}%</div>
+        <div class="img-slot">
+          {% if oferta.imagem_url %}
+            <img src="{{ oferta.imagem_url }}" alt="{{ oferta.titulo }}">
+          {% else %}
+            <span style="font-family:'Space Mono',monospace;color:#888;">sem imagem</span>
+          {% endif %}
+        </div>
+        <div class="perforation"></div>
+        <div class="body">
+          <div class="titulo">{{ oferta.titulo }}</div>
+          <div class="precos">
+            <span class="preco-antigo">{{ oferta.preco_antigo }}</span>
+            <span class="preco-atual">{{ oferta.preco }}</span>
+          </div>
+          <div class="asin-tag">ASIN {{ oferta.asin }}</div>
+          <div class="actions">
+            <a class="btn" href="{{ oferta.link_afiliado }}" target="_blank" rel="noopener">Ver na Amazon</a>
+            <button class="btn secondary" onclick="gerarPost('{{ oferta.asin }}')">Gerar post</button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="empty-state">
+      Nenhuma oferta atingiu o desconto mínimo de {{ desconto_minimo }}% no momento.
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    async function gerarPost(asin) {
+      const toast = document.getElementById('toast');
+      toast.style.display = 'block';
+      toast.textContent = 'Gerando texto para o WhatsApp...';
+      try {
+        const resp = await fetch(`/api/whatsapp/${asin}`, { method: 'POST' });
+        const data = await resp.json();
+        if (data.ok) {
+          await navigator.clipboard.writeText(data.texto);
+          toast.textContent = 'Texto copiado! Cole no WhatsApp.';
+        } else {
+          toast.textContent = 'Erro: ' + (data.erro || data.mensagem || 'falha desconhecida');
+        }
+      } catch (e) {
+        toast.textContent = 'Erro ao gerar post: ' + e;
+      }
+      setTimeout(() => { toast.style.display = 'none'; }, 4000);
+    }
+  </script>
+</body>
+</html>
